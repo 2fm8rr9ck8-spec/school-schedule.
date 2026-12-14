@@ -1,0 +1,347 @@
+
+// =====================================
+// MY SCHOOL 💜
+// Pastel school timetable widget
+// =====================================
+
+// ЧОТИРИТИЖНЕВИЙ ЦИКЛ
+// 1 грудня 2026 — перший день 1-го тижня
+const CYCLE_START = new Date(2026, 11, 1, 0, 0, 0);
+
+// КОЛЬОРИ
+const BG = new Color("#F5EFF9");
+const PURPLE = new Color("#987BB5");
+const DARK = new Color("#51445E");
+const MUTED = new Color("#A99BB5");
+const LINE = new Color("#E5D9ED");
+const PINK = new Color("#E9B9D0");
+
+// РОЗКЛАД ДЗВІНКІВ
+const bells = [
+  ["08:00", "08:45"],
+  ["08:55", "09:40"],
+  ["10:00", "10:45"],
+  ["11:00", "11:45"],
+  ["12:00", "12:45"],
+  ["13:00", "13:45"],
+  ["13:50", "14:35"]
+];
+
+// РОЗКЛАД ПРЕДМЕТІВ
+const schedule = {
+  1: [
+    ["Фізика", "103"],
+    ["Біологія", "103"],
+    ["Алгебра", "103"],
+    ["Українська мова", "103"],
+    ["Алгебра", "103"],
+    ["Українська література", "103"],
+    ["Зарубіжна література", "103"]
+  ],
+  2: [
+    ["Історія", "103"],
+    ["Хімія", "349"],
+    ["Географія / фінансова грамотність", "103"],
+    ["Українська мова", "103"],
+    ["ЗБД / Інформатика", "238"],
+    ["Громадянська освіта", "103"],
+    ["Англійська мова", "207"]
+  ],
+  3: [
+    ["Образотворче мистецтво", "103"],
+    ["Інформатика", "238"],
+    ["Українська мова", "103"],
+    ["Англійська мова", "229"],
+    ["Алгебра", "103"],
+    ["Фізкультура", ""],
+    ["Фізика", "103"]
+  ],
+  4: [
+    ["Хімія", "349"],
+    ["Історія", "103"],
+    ["Геометрія", "103"],
+    ["Фізкультура", ""],
+    ["Музика", "103"],
+    ["Біологія", "123"],
+    ["Українська література", "103"]
+  ],
+  5: [
+    ["Географія", "103"],
+    ["Фізика", "103"],
+    ["Технології", "239"],
+    ["Геометрія", "103"],
+    ["Англійська мова", "103"],
+    ["Право", "344"],
+    ["Фізкультура", ""]
+  ]
+};
+
+// ЧЕРГУВАННЯ ПРЕДМЕТІВ
+function getCycleWeek(date) {
+  const current = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate()
+  );
+
+  const start = new Date(
+    CYCLE_START.getFullYear(),
+    CYCLE_START.getMonth(),
+    CYCLE_START.getDate()
+  );
+
+  const days = Math.floor(
+    (current.getTime() - start.getTime()) / 86400000
+  );
+
+  return ((Math.floor(days / 7) % 4) + 4) % 4 + 1;
+}
+
+function getLessons(date) {
+  const day = date.getDay();
+
+  if (day === 0 || day === 6) return [];
+
+  const result = schedule[day];
+
+  if (day === 3 || day === 4) {
+    const week = getCycleWeek(date);
+
+    if (day === 3) {
+      result[0][0] =
+        (week === 1 || week === 3)
+          ? "Образотворче мистецтво"
+          : "Зарубіжна література";
+    }
+
+    if (day === 4) {
+      result[4][0] =
+        (week === 1 || week === 3)
+          ? "Музика"
+          : "Історія";
+    }
+  }
+
+  return result;
+}
+
+// ЧАС У ХВИЛИНАХ
+function minutes(time) {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+}
+
+const now = new Date();
+const currentMinutes = now.getHours() * 60 + now.getMinutes();
+const day = now.getDay();
+
+const lessons = getLessons(now);
+
+// ВИЗНАЧЕННЯ СТАНУ
+let status = "Поза уроками";
+let currentLesson = null;
+let nextLesson = null;
+let remaining = 0;
+let progress = 0;
+
+if (lessons.length > 0) {
+  for (let i = 0; i < lessons.length; i++) {
+    const start = minutes(bells[i][0]);
+    const end = minutes(bells[i][1]);
+
+    if (currentMinutes >= start && currentMinutes < end) {
+      status = "Зараз урок";
+      currentLesson = i;
+      remaining = end - currentMinutes;
+      progress = (currentMinutes - start) / (end - start);
+      nextLesson = i + 1;
+      break;
+    }
+
+    if (currentMinutes < start) {
+      status = "Перерва";
+      nextLesson = i;
+      remaining = start - currentMinutes;
+      break;
+    }
+  }
+
+  if (currentLesson === null && nextLesson === null) {
+    if (currentMinutes < minutes("08:00")) {
+      status = "До початку уроків";
+      nextLesson = 0;
+      remaining = minutes("08:00") - currentMinutes;
+    } else {
+      status = "Уроки завершено";
+    }
+  }
+}
+
+// СТВОРЕННЯ ВІДЖЕТА
+const w = new ListWidget();
+w.backgroundColor = BG;
+w.setPadding(14, 16, 14, 16);
+w.spacing = 5;
+
+// HEADER
+const header = w.addStack();
+header.layoutHorizontally();
+header.centerAlignContent();
+
+const logo = header.addText("MY SCHOOL");
+logo.font = Font.boldSystemFont(12);
+logo.textColor = PURPLE;
+
+header.addSpacer();
+
+const dateText = header.addText(
+  now.toLocaleDateString("uk-UA", {
+    day: "numeric",
+    month: "short"
+  })
+);
+dateText.font = Font.mediumSystemFont(10);
+dateText.textColor = MUTED;
+
+w.addSpacer(2);
+
+// ДЕНЬ
+const dayNames = [
+  "Неділя", "Понеділок", "Вівторок",
+  "Середа", "Четвер", "П'ятниця", "Субота"
+];
+
+const dayTitle = w.addText(dayNames[day]);
+dayTitle.font = Font.boldSystemFont(17);
+dayTitle.textColor = DARK;
+
+// СТАТУС
+const statusRow = w.addStack();
+statusRow.centerAlignContent();
+
+const dot = statusRow.addText("● ");
+dot.font = Font.systemFont(9);
+dot.textColor = status === "Зараз урок" ? PURPLE : PINK;
+
+const statusText = statusRow.addText(status);
+statusText.font = Font.mediumSystemFont(10);
+statusText.textColor = MUTED;
+
+w.addSpacer(2);
+
+// ОСНОВНА ІНФОРМАЦІЯ
+if (currentLesson !== null) {
+  const lesson = lessons[currentLesson];
+
+  const subject = w.addText(lesson[0]);
+  subject.font = Font.boldSystemFont(17);
+  subject.textColor = DARK;
+  subject.lineLimit = 1;
+  subject.minimumScaleFactor = 0.7;
+
+  const room = w.addText(
+    lesson[1] ? "Кабінет " + lesson[1] : "Кабінет не вказано"
+  );
+  room.font = Font.mediumSystemFont(10);
+  room.textColor = MUTED;
+
+  w.addSpacer(3);
+
+  const progressBar = w.addStack();
+  progressBar.size = new Size(0, 7);
+  progressBar.backgroundColor = LINE;
+  progressBar.cornerRadius = 4;
+  progressBar.clipsToBounds = true;
+
+  const fill = progressBar.addStack();
+  fill.size = new Size(
+    Math.max(2, progress * 250), 7
+  );
+  fill.backgroundColor = PURPLE;
+  fill.cornerRadius = 4;
+
+  const timer = w.addText(
+    `${remaining} хв до дзвінка`
+  );
+  timer.font = Font.boldSystemFont(13);
+  timer.textColor = PURPLE;
+
+} else if (status === "Перерва" || status === "До початку уроків") {
+  const title = w.addText(
+    status === "Перерва" ? "Час відпочити ♡" : "Доброго ранку!"
+  );
+  title.font = Font.boldSystemFont(16);
+  title.textColor = DARK;
+
+  const timer = w.addText(
+    `${remaining} хв до наступного уроку`
+  );
+  timer.font = Font.mediumSystemFont(11);
+  timer.textColor = PURPLE;
+
+} else if (status === "Уроки завершено") {
+  const title = w.addText("Уроки завершено ♡");
+  title.font = Font.boldSystemFont(16);
+  title.textColor = PURPLE;
+
+} else {
+  const title = w.addText(
+    day === 0 || day === 6
+      ? "Час відпочивати ♡"
+      : "Сьогодні уроків немає"
+  );
+  title.font = Font.boldSystemFont(15);
+  title.textColor = DARK;
+}
+
+// НАСТУПНИЙ УРОК
+if (nextLesson !== null && nextLesson < lessons.length) {
+  w.addSpacer(3);
+
+  const divider = w.addStack();
+  divider.size = new Size(0, 1);
+  divider.backgroundColor = LINE;
+
+  const next = lessons[nextLesson];
+
+  const label = w.addText("НАСТУПНИЙ УРОК");
+  label.font = Font.boldSystemFont(9);
+  label.textColor = MUTED;
+
+  const nextRow = w.addStack();
+  nextRow.layoutHorizontally();
+  nextRow.centerAlignContent();
+
+  const nextName = nextRow.addText(next[0]);
+  nextName.font = Font.semiboldSystemFont(11);
+  nextName.textColor = DARK;
+  nextName.lineLimit = 1;
+  nextName.minimumScaleFactor = 0.7;
+
+  nextRow.addSpacer();
+
+  const nextTime = nextRow.addText(
+    bells[nextLesson][0]
+  );
+  nextTime.font = Font.mediumSystemFont(10);
+  nextTime.textColor = PURPLE;
+
+  if (next[1]) {
+    const nextRoom = w.addText("Кабінет " + next[1]);
+    nextRoom.font = Font.systemFont(9);
+    nextRoom.textColor = MUTED;
+  }
+}
+
+// ОНОВЛЕННЯ
+w.refreshAfterDate = new Date(
+  Date.now() + 60 * 1000
+);
+
+if (config.runsInWidget) {
+  Script.setWidget(w);
+} else {
+  await w.presentMedium();
+}
+
+Script.complete();
